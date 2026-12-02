@@ -28,3 +28,6 @@ Reconcile line, subtotal, tax and grand totals across save, reload and export; t
 
 ## Quality update — December 2026
 The previous mixed-tax inconsistency is addressed in source: save and direct download use shared line-level cent rounding, and Excel export checks stored totals against the same rules. Historical inconsistent records are blocked from export rather than rewritten. Company metadata and invoice-date-based due dates are preserved for new records; save success is reported on transaction completion. Isolated arithmetic checks: mixed tax $210, zero quantity $0, fractional price $1.08, negative quantity rejected. Full browser/IndexedDB/export tests, tax policy, invoice numbering concurrency and input security remain unverified.
+
+## Continuous improvement history
+[Improvement log](IMPROVEMENT_LOG.md) — dated changes, scoped QA evidence, unresolved defects and next actions.
