@@ -531,6 +531,21 @@
             return prefix + number;
         }
 
+        function lineAmounts(item) {
+            const values = [item.quantity,item.rate,item.tax];
+            if (values.some(v => !Number.isFinite(v) || v < 0) || item.tax > 100) throw new Error('Invalid quantity, rate or tax');
+            const subtotalCents = Math.round((item.quantity * item.rate + Number.EPSILON) * 100);
+            const taxCents = Math.round(subtotalCents * item.tax / 100);
+            if (!Number.isSafeInteger(subtotalCents + taxCents)) throw new Error('Amount exceeds supported precision');
+            return {subtotalCents,taxCents};
+        }
+        function invoiceAmounts(items) {
+            let subtotalCents=0,taxCents=0;
+            for (const item of items) { const line=lineAmounts(item); subtotalCents+=line.subtotalCents; taxCents+=line.taxCents; }
+            if (!Number.isSafeInteger(subtotalCents+taxCents)) throw new Error('Invoice exceeds supported precision');
+            return {subtotal:subtotalCents/100,taxAmount:taxCents/100,total:(subtotalCents+taxCents)/100};
+        }
+
         // Save invoice to database
         async function saveInvoice() {
             const invoiceNumber = generateInvoiceNumber();
@@ -542,27 +557,28 @@
             document.querySelectorAll('#itemsBody tr').forEach(row => {
                 items.push({
                     description: row.querySelector('.item-desc').value,
-                    quantity: parseFloat(row.querySelector('.item-qty').value) || 0,
-                    rate: parseFloat(row.querySelector('.item-rate').value) || 0,
-                    tax: parseFloat(row.querySelector('.item-tax').value) || 0
+                    quantity: Number(row.querySelector('.item-qty').value),
+                    rate: Number(row.querySelector('.item-rate').value),
+                    tax: Number(row.querySelector('.item-tax').value)
                 });
             });
             
             // Calculate total
-            let subtotal = 0;
-            items.forEach(item => {
-                subtotal += item.quantity * item.rate;
-            });
-            
-            const taxRate = parseFloat(document.getElementById('defaultTax').value) || 0;
-            const taxAmount = subtotal * (taxRate / 100);
-            const total = subtotal + taxAmount;
+            let amounts;
+                try { amounts=invoiceAmounts(items); } catch(e) { alert(e.message); return; }
+                const {subtotal,taxAmount,total}=amounts;
+                const taxRate = parseFloat(document.getElementById('defaultTax').value) || 0;
             
             // Create invoice object
             const invoice = {
                 invoiceNumber,
                 date,
                 companyName,
+                companyAddress: document.getElementById('companyAddress').value,
+                companyPhone: document.getElementById('companyPhone').value,
+                companyEmail: document.getElementById('companyEmail').value,
+                companyWebsite: document.getElementById('companyWebsite').value,
+                paymentTerms: Number(document.getElementById('paymentTerms').value) || 30,
                 items,
                 subtotal,
                 taxRate,
@@ -580,8 +596,9 @@
             document.getElementById('nextInvoiceNumber').textContent = 
                 document.getElementById('invoicePrefix').value + nextInvoiceNumber;
             
-            alert(`Invoice ${invoiceNumber} saved successfully!`);
-            renderInvoices();
+            transaction.oncomplete = () => { alert(`Invoice ${invoiceNumber} saved successfully!`); renderInvoices(); };
+            transaction.onerror = () => alert('Invoice save failed; no success recorded.');
+            transaction.onabort = () => alert('Invoice save aborted.');
         }
 
         // Render saved invoices
@@ -661,6 +678,8 @@
 
         // Generate Excel file
         function generateExcel(invoice) {
+            let computed; try { computed=invoiceAmounts(invoice.items); } catch(e) { alert(e.message); return; }
+            if (['subtotal','taxAmount','total'].some(k=>Math.abs(computed[k]-invoice[k])>0.005 || !Number.isFinite(invoice[k]))) { alert('Stored invoice totals do not reconcile. Review the historical record before export.'); return; }
             // Create workbook
             const wb = XLSX.utils.book_new();
             const wsData = [];
@@ -670,11 +689,11 @@
                 ['INVOICE', '', '', '', '', 'Invoice #:', invoice.invoiceNumber],
                 ['', '', '', '', '', 'Date:', new Date(invoice.date).toLocaleDateString()],
                 ['', '', '', '', '', 'Due Date:', 
-                    new Date(Date.now() + invoice.paymentTerms * 24 * 60 * 60 * 1000).toLocaleDateString()
+                    new Date(new Date(invoice.date).getTime() + (invoice.paymentTerms || 30) * 24 * 60 * 60 * 1000).toLocaleDateString()
                 ],
                 [],
                 [invoice.companyName],
-                ...invoice.companyAddress.split('\n').map(line => [line]),
+                ...(invoice.companyAddress || '').split('\n').map(line => [line]),
                 [invoice.companyPhone],
                 [invoice.companyEmail],
                 [invoice.companyWebsite],
@@ -690,9 +709,8 @@
             
             // Add items
             invoice.items.forEach(item => {
-                const subtotal = item.quantity * item.rate;
-                const taxAmount = subtotal * (item.tax / 100);
-                const total = subtotal + taxAmount;
+                const {subtotalCents,taxCents}=lineAmounts(item);
+                const subtotal=subtotalCents/100, taxAmount=taxCents/100, total=(subtotalCents+taxCents)/100;
                 
                 wsData.push([
                     item.description,
@@ -800,27 +818,28 @@
                 document.querySelectorAll('#itemsBody tr').forEach(row => {
                     items.push({
                         description: row.querySelector('.item-desc').value || '[Item Description]',
-                        quantity: parseFloat(row.querySelector('.item-qty').value) || 1,
-                        rate: parseFloat(row.querySelector('.item-rate').value) || 0,
-                        tax: parseFloat(row.querySelector('.item-tax').value) || 0
+                        quantity: Number(row.querySelector('.item-qty').value),
+                        rate: Number(row.querySelector('.item-rate').value),
+                        tax: Number(row.querySelector('.item-tax').value)
                     });
                 });
                 
                 // Calculate total
-                let subtotal = 0;
-                items.forEach(item => {
-                    subtotal += item.quantity * item.rate;
-                });
-                
+                let amounts;
+                try { amounts=invoiceAmounts(items); } catch(e) { alert(e.message); return; }
+                const {subtotal,taxAmount,total}=amounts;
                 const taxRate = parseFloat(document.getElementById('defaultTax').value) || 0;
-                const taxAmount = subtotal * (taxRate / 100);
-                const total = subtotal + taxAmount;
                 
                 // Create invoice object
                 const invoice = {
                     invoiceNumber,
                     date,
                     companyName,
+                    companyAddress: document.getElementById('companyAddress').value,
+                    companyPhone: document.getElementById('companyPhone').value,
+                    companyEmail: document.getElementById('companyEmail').value,
+                    companyWebsite: document.getElementById('companyWebsite').value,
+                    paymentTerms: Number(document.getElementById('paymentTerms').value) || 30,
                     items,
                     subtotal,
                     taxRate,
