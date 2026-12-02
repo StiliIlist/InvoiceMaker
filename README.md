@@ -18,9 +18,13 @@ Not a certified accounting, tax or billing system. Persistence, exports, roundin
 
 [index.html](index.html) contains the interface, IndexedDB persistence and SheetJS-based Excel export. No separate source or test files are present.
 
-Source review shows subtotal = sum(quantity × rate); saved invoice tax = subtotal × default tax rate / 100. Exported line items instead calculate tax using each item's tax rate. This can produce inconsistent line and invoice totals when tax rates differ. **Do not use this prototype for real invoices until reconciled.**
+Pre-fix source review showed subtotal = sum(quantity × rate); saved invoice tax = subtotal × default tax rate / 100. Exported line items instead calculate tax using each item's tax rate. This previously could produce inconsistent line and invoice totals when tax rates differ. **Do not use this prototype for real invoices until reconciled.**
 
 Example: two $100 lines, one taxed at 10% and one at 0%, with default tax 10%. Line taxes total $10, but the saved invoice rule gives $20. Expected correct total under the per-line tax assumption is $210, not $220. Tax applicability itself depends on the transaction and jurisdiction.
 
 ### Proposed acceptance tests
 Reconcile line, subtotal, tax and grand totals across save, reload and export; test mixed rates, zero quantity, decimals, duplicate invoice IDs, deletion and invalid values. Use fictional records. No accounting compliance or production readiness is claimed.
+
+
+## Quality update — December 2026
+The previous mixed-tax inconsistency is addressed in source: save and direct download use shared line-level cent rounding, and Excel export checks stored totals against the same rules. Historical inconsistent records are blocked from export rather than rewritten. Company metadata and invoice-date-based due dates are preserved for new records; save success is reported on transaction completion. Isolated arithmetic checks: mixed tax $210, zero quantity $0, fractional price $1.08, negative quantity rejected. Full browser/IndexedDB/export tests, tax policy, invoice numbering concurrency and input security remain unverified.
