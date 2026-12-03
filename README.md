@@ -4,6 +4,17 @@
 
 A browser-based invoice generator exploring company details, invoice settings, item entry, actions and saved invoice workflows.
 
+## Management case brief
+**Situation / task:** Maintain consistent per-line tax calculations across saved and exported invoices.
+
+**Analysis / solution:** Shared rounded-cent calculations and local database persistence.
+
+**Recommendation / illustrative result:** Mixed-tax example: $100 at 10% plus $100 exempt = $210 total.
+
+**Validation and lessons:** Browser smoke passed previously; concurrency, tax treatment and export reconciliation require additional work.
+
+[Continuous improvement history](IMPROVEMENT_LOG.md)
+
 ## Review
 Open [index.html](index.html) from a local copy in a browser. The source references SheetJS through a CDN. Test invoice calculations, saving and any export actions with fictional records before use.
 
